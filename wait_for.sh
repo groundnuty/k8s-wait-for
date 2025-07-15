@@ -8,7 +8,7 @@ trap "exit 1" TERM
 TOP_PID=$$
 
 KUBECTL_ARGS=""
-WAIT_TIME="${WAIT_TIME:-2}" # seconds
+WAIT_TIME="${WAIT_TIME:-5}" # seconds
 DEBUG="${DEBUG:-0}"
 TREAT_ERRORS_AS_READY="${TREAT_ERRORS_AS_READY:-0}"
 
@@ -71,6 +71,8 @@ get_pod_state() {
         {{- else -}}
           {{ .status }}
         {{- end -}}
+      {{- else -}}
+        {{- printf "Ready" -}}
       {{- end -}}
     {{- end -}}
   {{- else -}}
@@ -78,9 +80,6 @@ get_pod_state() {
   {{- end -}}
   {{- if ne $hasReadyStatus true -}}
     {{- printf "False" -}}
-  {{- end -}}
-  {{- if eq $hasReadyStatus true -}}
-    {{- printf "Ready" -}}
   {{- end -}}
 {{- end -}}
 
@@ -110,7 +109,7 @@ get_pod_state() {
         get_pod_state_output1=$(printf "%s" "$get_pod_state_output1" | sed 's/Ready\|False:Error//g' )
     elif [ $TREAT_ERRORS_AS_READY -eq 2 ]; then
         if expr match "$get_pod_state_output1" '\(.*Ready.*\)' 1>/dev/null ; then
-          get_pod_state_output1=$(printf "%s" "$get_pod_state_output1" | sed 's/Ready\|False:Error//g' )
+          get_pod_state_output1=''
         else
           get_pod_state_output1='No pods ready'
         fi
