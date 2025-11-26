@@ -1,4 +1,4 @@
-FROM alpine:3.20.1
+FROM alpine:3.22.2
 
 MAINTAINER Michal Orzechowski <orzechowski.michal@gmail.com>
 
@@ -12,7 +12,7 @@ LABEL org.label-schema.vcs-ref=$VCS_REF \
       org.label-schema.build-date=$BUILD_DATE \
       org.label-schema.docker.dockerfile="/Dockerfile"
 
-ENV KUBE_LATEST_VERSION="v1.30.2"
+ENV KUBE_LATEST_VERSION="v1.34.2"
 
 # explicit update of libcrypto to avoid CVE-2024-5535 (until base alpine is updated)
 RUN apk add --update --no-cache ca-certificates=20240226-r0 curl=8.8.0-r0 jq=1.7.1-r0 libcrypto3=3.3.1-r1\
