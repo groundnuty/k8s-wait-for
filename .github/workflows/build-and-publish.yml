@@ -4,7 +4,7 @@ on:
   push:
     branches: ["master"]
     # Publish semver tags as releases.
-    tags: [ "v*.*.*" ]
+    tags: ["v*.*.*"]
   pull_request:
     branches: ["master"]
   release:
@@ -27,7 +27,7 @@ jobs:
       - name: Build the Docker images
         run: make images
   scan:
-    needs: [ "build" ]
+    needs: ["build"]
     runs-on: ubuntu-20.04
     steps:
       - uses: actions/checkout@v3
@@ -36,35 +36,35 @@ jobs:
           fetch-depth: 0
       - name: Build the Docker image for Trivy
         env:
-            # amd build so that local 'docker images' can access images
-            TARGET: linux/amd64
-            BUILD_FLAGS: --load --no-cache
+          # amd build so that local 'docker images' can access images
+          TARGET: linux/amd64
+          BUILD_FLAGS: --load --no-cache
         run: make images
       - name: Run Trivy Vulnerability Scanner for Root Image
         uses: aquasecurity/trivy-action@master
         with:
-          image-ref: 'ghcr.io/groundnuty/k8s-wait-for:latest'
+          image-ref: "ghcr.io/groundnuty/k8s-wait-for:latest"
           exit-code: 1
-          format: 'sarif'
-          output: 'trivy-results-root.sarif'
+          format: "sarif"
+          output: "trivy-results-root.sarif"
           skip-files: /usr/local/bin/kubectl
       - name: Run Trivy Vulnerability Scanner for Non-Root Image
         uses: aquasecurity/trivy-action@master
         with:
-          image-ref: 'ghcr.io/groundnuty/k8s-wait-for:no-root-latest'
+          image-ref: "ghcr.io/groundnuty/k8s-wait-for:no-root-latest"
           exit-code: 1
-          format: 'sarif'
-          output: 'trivy-results-non-root.sarif'
+          format: "sarif"
+          output: "trivy-results-non-root.sarif"
           skip-files: /usr/local/bin/kubectl
       # just upload root scan results
       - name: Upload Trivy Scan Results to GitHub Security Tab
         uses: github/codeql-action/upload-sarif@v2
         if: always()
         with:
-          sarif_file: 'trivy-results-root.sarif'
+          sarif_file: "trivy-results-root.sarif"
 
   deploy:
-    needs: [ "scan" ]
+    needs: ["scan"]
     runs-on: ubuntu-20.04
     if: github.event_name == 'release' && github.event.action == 'created'
     steps:

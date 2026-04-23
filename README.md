@@ -1,7 +1,7 @@
 [![Latest Release](https://img.shields.io/github/v/release/groundnuty/k8s-wait-for?logo=GitHub)](https://github.com/groundnuty/k8s-wait-for/releases/latest)
 [![Build Status](https://github.com/groundnuty/k8s-wait-for/actions/workflows/build-and-publish.yml/badge.svg)](https://github.com/groundnuty/k8s-wait-for/actions/workflows/build-and-publish.yml)
 [![Trivy Security Scan](https://github.com/groundnuty/k8s-wait-for/actions/workflows/trivy.yml/badge.svg)](https://github.com/groundnuty/k8s-wait-for/actions/workflows/trivy.yml)
-[![Codacy Badge](https://app.codacy.com/project/badge/Grade/607e33a0f020475f867fcf443bdab51b)](https://www.codacy.com/gh/groundnuty/k8s-wait-for/dashboard?utm_source=github.com&amp;utm_medium=referral&amp;utm_content=groundnuty/k8s-wait-for&amp;utm_campaign=Badge_Grade)
+[![Codacy Badge](https://app.codacy.com/project/badge/Grade/607e33a0f020475f867fcf443bdab51b)](https://www.codacy.com/gh/groundnuty/k8s-wait-for/dashboard?utm_source=github.com&utm_medium=referral&utm_content=groundnuty/k8s-wait-for&utm_campaign=Badge_Grade)
 [![Latest Docker Tag](https://img.shields.io/docker/v/groundnuty/k8s-wait-for?logo=docker)](https://hub.docker.com/r/groundnuty/k8s-wait-for/tags)
 [![Latest GHCR Image](https://ghcr-badge.herokuapp.com/groundnuty/k8s-wait-for/tags?n=1&label=GHCR%20Image)](https://github.com/groundnuty/k8s-wait-for/pkgs/container/k8s-wait-for)
 
@@ -9,7 +9,7 @@
 
 > This tool is still actively used and working stably despite not too frequent commits! Pull requests are most welcome!
 
-> Important: For kubernetes versions <=1.23, use k8s-wait-for version 2.1 or higher or k8s-wait-for versions 1.*. See [here](https://github.com/groundnuty/k8s-wait-for/issues/60#issuecomment-1313483011).
+> Important: For kubernetes versions <=1.23, use k8s-wait-for version 2.1 or higher or k8s-wait-for versions 1.\*. See [here](https://github.com/groundnuty/k8s-wait-for/issues/60#issuecomment-1313483011).
 
 A simple script that allows waiting for a k8s service, job or pods to enter the desired state.
 
@@ -25,7 +25,7 @@ Read `--help` and play with it!
 
 ```bash
 / > wait_for.sh -h
-This script waits until a job, pod or service enter a ready state. 
+This script waits until a job, pod or service enter a ready state.
 
 wait_for.sh job [<job name> | -l<kubectl selector>]
 wait_for.sh pod [<pod name> | -l<kubectl selector>]
@@ -162,7 +162,7 @@ develop-volume-s3-paris-124394749-qwt18                0/1       Running        
 develop-volume-s3-paris-init-jb4k3                     0/1       Init:0/1            0          11s
 ```
 
-1 min after, you can see the changes in the *Status* column:
+1 min after, you can see the changes in the _Status_ column:
 
 ```bash
 develop-cross-support-job-3p-krk-3-lis-c-b4nv1         0/1       Init:0/1          0          1m
@@ -204,8 +204,7 @@ Verify that you can access the Kubernetes API from within the k8s-wait-for conta
 
 `Error from server (Forbidden): services is forbidden: User "system:serviceaccount:default:default" cannot list resource "services" in API group "" in the namespace "default"`
 
-the pod lacks the permissions to perform the `kubectl get` query. To fix this, follow the instrctions for the 'pod-reader' role and clusterrole [here](https://kubernetes.io/docs/reference/access-authn-authz/rbac/#kubectl-create-role
-).
+the pod lacks the permissions to perform the `kubectl get` query. To fix this, follow the instrctions for the 'pod-reader' role and clusterrole [here](https://kubernetes.io/docs/reference/access-authn-authz/rbac/#kubectl-create-role).
 
 or use these command lines which add services and deployments to the pods in those examples:
 `kubectl create role pod-reader --verb=get --verb=list --verb=watch --resource=pods,services,deployments`
