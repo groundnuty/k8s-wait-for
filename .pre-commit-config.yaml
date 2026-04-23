@@ -13,3 +13,7 @@ repos:
     hooks:
       - name: Prettier
         id: prettier
+  - repo: https://github.com/koalaman/shellcheck-precommit
+    rev: v0.11.0
+    hooks:
+      - id: shellcheck

@@ -15,7 +15,7 @@ else
     PLATFORM="${TRAVIS_CPU_ARCH}"
 fi
 
-if [ -z $PLATFORM ]; then
+if [ -z "$PLATFORM" ]; then
     echo "Platform could not be detected, aborting...";
     exit 1
 fi

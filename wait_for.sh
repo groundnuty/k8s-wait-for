@@ -48,9 +48,13 @@ exit 1
 
 # Job or set of pods is considered ready if all of the are ready
 # example output with 3 pods, where 2 are not ready would be: "false false"
+# shellcheck disable=SC2329
 get_pod_state() {
     get_pod_state_name="$1"
     get_pod_state_flags="$2"
+    # SC2086: $get_pod_state_flags and $KUBECTL_ARGS are intentionally word-split (multi-word args)
+    # SC2016: go-template uses {{}} which is not shell expansion
+    # shellcheck disable=SC2086,SC2016
     get_pod_state_output1=$(kubectl get pods "$get_pod_state_name" $get_pod_state_flags $KUBECTL_ARGS -o go-template='
 {{- define "checkStatus" -}}
   {{- $rootStatus := .status }}
@@ -91,38 +95,39 @@ get_pod_state() {
 {{- else -}}
     {{ template "checkStatus" . }}
 {{- end -}}' 2>&1)
+    get_pod_state_rc=$?
 
-    if [ $? -ne 0 ]; then
-        if expr match "$get_pod_state_output1" '\(.*not found$\)' 1>/dev/null ; then
+    if [ "$get_pod_state_rc" -ne 0 ]; then
+        if expr "$get_pod_state_output1" : '\(.*not found$\)' 1>/dev/null ; then
             echo "No pods found, waiting for them to be created..." >&2
             echo "$get_pod_state_output1" >&2
         else
             echo "$get_pod_state_output1" >&2
-            kill -s TERM $TOP_PID
+            kill -s TERM "$TOP_PID"
         fi
-    elif [ $DEBUG -ge 2 ]; then
+    elif [ "$DEBUG" -ge 2 ]; then
         echo "$get_pod_state_output1" >&2
     fi
 
-    if [ $TREAT_ERRORS_AS_READY -eq 0 ]; then
+    if [ "$TREAT_ERRORS_AS_READY" -eq 0 ]; then
         get_pod_state_output1=$(printf "%s" "$get_pod_state_output1" | sed 's/Ready//g' )
-    elif [ $TREAT_ERRORS_AS_READY -eq 1 ]; then
+    elif [ "$TREAT_ERRORS_AS_READY" -eq 1 ]; then
         get_pod_state_output1=$(printf "%s" "$get_pod_state_output1" | sed 's/Ready\|False:Error//g' )
-    elif [ $TREAT_ERRORS_AS_READY -eq 2 ]; then
-        if expr match "$get_pod_state_output1" '\(.*Ready.*\)' 1>/dev/null ; then
+    elif [ "$TREAT_ERRORS_AS_READY" -eq 2 ]; then
+        if expr "$get_pod_state_output1" : '\(.*Ready.*\)' 1>/dev/null ; then
           get_pod_state_output1=$(printf "%s" "$get_pod_state_output1" | sed 's/Ready\|False:Error//g' )
         else
           get_pod_state_output1='No pods ready'
         fi
     fi
 
-    if [ $DEBUG -ge 1 ]; then
+    if [ "$DEBUG" -ge 1 ]; then
         echo "$get_pod_state_output1" >&2
     fi
 
     get_pod_state_output2=$(printf "%s" "$get_pod_state_output1" | xargs )
 
-    if [ $DEBUG -ge 1 ]; then
+    if [ "$DEBUG" -ge 1 ]; then
         echo "$get_pod_state_output2" >&2
     fi
     echo "$get_pod_state_output2"
@@ -130,13 +135,17 @@ get_pod_state() {
 
 # Service or set of service is considered ready if all of the pods matched my service selector are considered ready
 # example output with 2 services each matching a single pod would be: "falsefalse"
+# shellcheck disable=SC2329
 get_service_state() {
     get_service_state_name="$1"
+    # SC2086: $KUBECTL_ARGS is intentionally word-split (multi-word args)
+    # shellcheck disable=SC2086
     get_service_state_selectors=$(kubectl get service "$get_service_state_name" $KUBECTL_ARGS -ojson | jq -cr 'if . | has("items") then .items[] else . end | [ .spec.selector | to_entries[] | "\(.key)=\(.value)" ] | join(",") ' 2>&1)
-    if [ $? -ne 0 ]; then
+    get_service_state_rc=$?
+    if [ "$get_service_state_rc" -ne 0 ]; then
         echo "$get_service_state_selectors" >&2
-        kill -s TERM $TOP_PID
-    elif [ $DEBUG -ge 2 ]; then
+        kill -s TERM "$TOP_PID"
+    elif [ "$DEBUG" -ge 2 ]; then
         echo "$get_service_state_selectors" >&2
     fi
     get_service_state_states=""
@@ -159,44 +168,49 @@ get_service_state() {
 # Pods Statuses:    0 Running / 1 Succeeded / 0 Failed
 # Pods Statuses:    1 Active (0 Ready) / 0 Succeeded / 0 Failed
 # in a 'kubectl describe' job output.
+# shellcheck disable=SC2329
 get_job_state() {
     get_job_state_name="$1"
+    # SC2086: $KUBECTL_ARGS is intentionally word-split (multi-word args)
+    # shellcheck disable=SC2086
     get_job_state_output=$(kubectl describe jobs "$get_job_state_name" $KUBECTL_ARGS 2>&1)
+    get_job_state_rc=$?
 
-    if [ $? -ne 0 ]; then
+    if [ "$get_job_state_rc" -ne 0 ]; then
         echo "$get_job_state_output" >&2
-        kill -s TERM $TOP_PID
-    elif [ $DEBUG -ge 2 ]; then
+        kill -s TERM "$TOP_PID"
+    elif [ "$DEBUG" -ge 2 ]; then
         echo "$get_job_state_output" >&2
     fi
-    if [ "$get_job_state_output" == "" ] || echo "$get_job_state_output" | grep -q "No resources found"; then
+    if [ "$get_job_state_output" = "" ] || echo "$get_job_state_output" | grep -q "No resources found"; then
         echo "wait_for.sh: No jobs found!" >&2
-        kill -s TERM $TOP_PID
+        kill -s TERM "$TOP_PID"
     fi
 
     # Extract number of <active>:<succeeded>:<failed>
     # Ignore the Ready number if it exists, as it will always be less or equal to Active number
     get_job_state_output1=$(printf "%s" "$get_job_state_output" | sed -nr 's#.*:[[:blank:]]+([[:digit:]]+) [[:alpha:]]+ (\(+[[:digit:]]+ [[:alpha:]]+\) )?/ ([[:digit:]]+) [[:alpha:]]+ / ([[:digit:]]+) [[:alpha:]]+.*#\1:\3:\4#p' 2>&1)
-    if [ $? -ne 0 ]; then
+    get_job_state_rc=$?
+    if [ "$get_job_state_rc" -ne 0 ]; then
         echo "$get_job_state_output" >&2
         echo "$get_job_state_output1" >&2
-        kill -s TERM $TOP_PID
-    elif [ $DEBUG -ge 2 ]; then
+        kill -s TERM "$TOP_PID"
+    elif [ "$DEBUG" -ge 2 ]; then
         echo "${get_job_state_output1}" >&2
     fi
 
     # Map triplets of <active>:<succeeded>:<failed> to not ready (emit 1) state
-    if [ $TREAT_ERRORS_AS_READY -eq 0 ]; then
+    if [ "$TREAT_ERRORS_AS_READY" -eq 0 ]; then
         # Two conditions:
         #   - pods are distributed between all 3 states with at least 1 pod active - then emit 1
         #   - or more then 0 pods have failed and some are completed - also emit 1
         sed_reg='-e s/^[1-9][[:digit:]]*:[[:digit:]]+:[[:digit:]]+$/1/p -e s/^0:[[:digit:]]+:[1-9][[:digit:]]*$/1/p'
-    elif [ $TREAT_ERRORS_AS_READY -eq 1 ]; then
+    elif [ "$TREAT_ERRORS_AS_READY" -eq 1 ]; then
         # When allowing for failed jobs
         #   - pods are distributed between all 3 states with at least 1 pod active - then emit 1
         #   - all other options include all pods Completed or Failed - which are fine
         sed_reg='-e s/^[1-9][[:digit:]]*:[[:digit:]]+:[[:digit:]]+$/1/p'
-    elif [ $TREAT_ERRORS_AS_READY -eq 2 ]; then
+    elif [ "$TREAT_ERRORS_AS_READY" -eq 2 ]; then
         # When allowing for failed jobs but at least one pod have to Succeed
         #   - pods are distributed between all 3 states with at least 1 pod active - then emit 1
         #   - some pods are failed, but no pod is completed yet - then emit 1
@@ -204,13 +218,15 @@ get_job_state() {
         sed_reg='-e s/^[1-9][[:digit:]]*:[[:digit:]]+:[[:digit:]]+$/1/p -e s/^0:0:[[:digit:]]+$/1/p'
     fi
 
+    # SC2086: $sed_reg is intentionally word-split (contains multiple -e arguments)
+    # shellcheck disable=SC2086
     get_job_state_output2=$(printf "%s" "$get_job_state_output1" | sed -nr $sed_reg 2>&1)
-    if [ $DEBUG -ge 1 ]; then
+    if [ "$DEBUG" -ge 1 ]; then
         echo "$get_job_state_output2" >&2
     fi
 
     get_job_state_output3=$(printf "%s" "$get_job_state_output2" | xargs )
-    if [ $DEBUG -ge 1 ]; then
+    if [ "$DEBUG" -ge 1 ]; then
         echo "$get_job_state_output3" >&2
     fi
     echo "$get_job_state_output3"
@@ -219,7 +235,7 @@ get_job_state() {
 wait_for_resource() {
     wait_for_resource_type=$1
     wait_for_resource_descriptor="$2"
-    while [ -n "$(get_${wait_for_resource_type}_state "$wait_for_resource_descriptor")" ] ; do
+    while [ -n "$(get_"${wait_for_resource_type}"_state "$wait_for_resource_descriptor")" ] ; do
         print_KUBECTL_ARGS="$KUBECTL_ARGS"
         [ "$print_KUBECTL_ARGS" != "" ] && print_KUBECTL_ARGS=" $print_KUBECTL_ARGS"
         timestamp=$(date +'%Y-%m-%d %H:%M:%S')
