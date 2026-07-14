@@ -2,86 +2,107 @@ name: Build and Deploy
 
 on:
   push:
-    branches: ["master"]
-    # Publish semver tags as releases.
-    tags: [ "v*.*.*" ]
+    branches:
+      - main
+    tags:
+      - "v*.*.*"
   pull_request:
-    branches: ["master"]
+    branches:
+      - main
   release:
-    types: ["created"]
+    types:
+      - created
   workflow_dispatch:
-    inputs: {}
+
+permissions:
+  contents: read
+  packages: write
+  security-events: write
 
 env:
   TARGET: linux/arm64,linux/amd64
   BUILD_FLAGS: --no-cache
+  IMAGE_REPOSITORY: ghcr.io/theopenlane/k8s-wait-for
 
 jobs:
   build:
-    runs-on: ubuntu-20.04
+    runs-on: ubuntu-24.04
+
     steps:
-      - uses: actions/checkout@v3
+      - name: Check out repository
+        uses: actions/checkout@v4
         with:
-          # Need tags for Makefile logic to work
           fetch-depth: 0
-      - name: Build the Docker images
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Build Docker images
         run: make images
+
   scan:
-    needs: [ "build" ]
-    runs-on: ubuntu-20.04
+    needs:
+      - build
+    runs-on: ubuntu-24.04
+
     steps:
-      - uses: actions/checkout@v3
+      - name: Check out repository
+        uses: actions/checkout@v4
         with:
-          # Need tags for Makefile logic to work
           fetch-depth: 0
-      - name: Build the Docker image for Trivy
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Build Docker images for scanning
         env:
-            # amd build so that local 'docker images' can access images
-            TARGET: linux/amd64
-            BUILD_FLAGS: --load --no-cache
+          TARGET: linux/amd64
+          BUILD_FLAGS: --load --no-cache
         run: make images
-      - name: Run Trivy Vulnerability Scanner for Root Image
+
+      - name: Scan root image
         uses: aquasecurity/trivy-action@master
         with:
-          image-ref: 'ghcr.io/groundnuty/k8s-wait-for:latest'
+          image-ref: ghcr.io/theopenlane/k8s-wait-for:latest
           exit-code: 1
-          format: 'sarif'
-          output: 'trivy-results-root.sarif'
-          skip-files: /usr/local/bin/kubectl
-      - name: Run Trivy Vulnerability Scanner for Non-Root Image
+          format: sarif
+          output: trivy-results-root.sarif
+
+      - name: Scan non-root image
         uses: aquasecurity/trivy-action@master
         with:
-          image-ref: 'ghcr.io/groundnuty/k8s-wait-for:no-root-latest'
+          image-ref: ghcr.io/theopenlane/k8s-wait-for:no-root-latest
           exit-code: 1
-          format: 'sarif'
-          output: 'trivy-results-non-root.sarif'
-          skip-files: /usr/local/bin/kubectl
-      # just upload root scan results
-      - name: Upload Trivy Scan Results to GitHub Security Tab
-        uses: github/codeql-action/upload-sarif@v2
+          format: sarif
+          output: trivy-results-non-root.sarif
+
+      - name: Upload Trivy results
+        uses: github/codeql-action/upload-sarif@v3
         if: always()
         with:
-          sarif_file: 'trivy-results-root.sarif'
+          sarif_file: trivy-results-root.sarif
 
   deploy:
-    needs: [ "scan" ]
-    runs-on: ubuntu-20.04
+    needs:
+      - scan
+    runs-on: ubuntu-24.04
     if: github.event_name == 'release' && github.event.action == 'created'
+
     steps:
-      - name: Login to Docker Hub
-        uses: docker/login-action@v2
+      - name: Check out repository
+        uses: actions/checkout@v4
         with:
-          username: ${{ secrets.DOCKERHUB_USERNAME }}
-          password: ${{ secrets.DOCKERHUB_TOKEN }}
-      - name: Login to GitHub Container Registry
-        uses: docker/login-action@v2
+          fetch-depth: 0
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Log in to GitHub Container Registry
+        uses: docker/login-action@v3
         with:
           registry: ghcr.io
           username: ${{ github.actor }}
-          password: ${{ secrets.GHCR_TOKEN }}
-      - uses: actions/checkout@v2
-        with:
-          # Need tags for Makefile logic to work
-          fetch-depth: 0
-      - name: Build and Push Docker Images
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Build and push Docker images
         run: make push

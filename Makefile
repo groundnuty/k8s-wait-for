@@ -7,7 +7,12 @@ BUILD_DATE = $(shell date -u +'%Y-%m-%dT%H:%M:%SZ')
 BUILD_FLAGS := $(if $(BUILD_FLAGS),$(BUILD_FLAGS),--load --no-cache)
 BUILDER_NAME = k8s-wait-for-builder
 NON_ROOT_DOCKERFILE = DockerfileNonRoot
-DOCKER_TAGS = $(USER_NAME)/$(REPO_NAME):$(TAG_PREFIX)latest $(USER_NAME)/$(REPO_NAME):$(TAG_PREFIX)$(TAG) ghcr.io/$(USER_NAME)/$(REPO_NAME):$(TAG_PREFIX)latest ghcr.io/$(USER_NAME)/$(REPO_NAME):$(TAG_PREFIX)$(TAG)
+REGISTRY ?= ghcr.io
+IMAGE_REPOSITORY ?= $(REGISTRY)/$(USER_NAME)/$(REPO_NAME)
+
+DOCKER_TAGS = \
+	$(IMAGE_REPOSITORY):$(TAG_PREFIX)latest \
+	$(IMAGE_REPOSITORY):$(TAG_PREFIX)$(TAG)
 
 all: push
 
